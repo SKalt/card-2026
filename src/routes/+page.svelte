@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { initSnowCounts, TextMatrix, Uint8Matrix } from '#lib';
+	import { colorizeScene, initSnowCounts, TextMatrix, Uint8Matrix } from '#lib';
 	import treeSource from '#lib/assets/tree.txt?raw';
 
 	const INITIAL_COLS = 80;
@@ -110,19 +110,61 @@
 	<h1>Happy holidays from Philadelphia, PA!</h1>
 	<figure bind:this={fig} style="max-width:80vw; max-height: 80vh;">
 		<figcaption></figcaption>
-		<pre role="img" aria-label="ASCII art of a pine tree amid falling snow.">{scene}</pre>
+		<pre role="img" aria-label="ASCII art of a pine tree amid falling snow.">{@html colorizeScene(
+				scene
+			)}</pre>
 	</figure>
 	<!-- <div style="position: absolute; top: 0; right:0">{output.cols}x{output.rows}</div> -->
 </main>
 
 <style>
+	:global(:root) {
+		color-scheme: light dark;
+		--page-bg: #fdfdfd;
+		--page-fg: #16181d;
+		--fg-snow: #3b82f6;
+		--bg-snow: #9bb7c9;
+		--bark: #8b5e34;
+		--tree-main: #2f855a;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root) {
+			--page-bg: #0b1026;
+			--page-fg: #e6edf7;
+			--fg-snow: #d6ecff;
+			--bg-snow: #7897ad;
+			--bark: #c08a5a;
+			--tree-main: #4fbf7a;
+		}
+	}
+
+	:global(body) {
+		margin: 0;
+		background: var(--page-bg);
+		color: var(--page-fg);
+	}
+
 	main {
 		width: 100vw;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 	}
+
 	pre {
 		font-variant-ligatures: none;
+	}
+	pre :global(.fg-snow) {
+		color: var(--fg-snow);
+	}
+	pre :global(.bg-snow) {
+		color: var(--bg-snow);
+	}
+	pre :global(.bark) {
+		color: var(--bark);
+	}
+	pre :global(.tree-main) {
+		color: var(--tree-main);
 	}
 </style>
