@@ -1,19 +1,44 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { BitMatrix, initSnow, TextMatrix } from '#lib';
+	import treeSource from '#lib/assets/tree.txt?raw';
 
 	const INITIAL_COLS = 80;
 	const INITIAL_ROWS = Math.max(1, Math.ceil(INITIAL_COLS / 2));
+	const BG_ROW_RATIO = 0.8;
+	const backgroundRows = (rows: number) => Math.max(1, Math.floor(rows * BG_ROW_RATIO));
+
+	const treeLines = treeSource.replaceAll('\r\n', '\n').split('\n');
+	while (treeLines.length > 0 && treeLines[0].trim() === '') treeLines.shift();
+	while (treeLines.length > 0 && treeLines[treeLines.length - 1].trim() === '') treeLines.pop();
+	const treeCols = Math.max(...treeLines.map((line) => line.length));
+
 	let cols = $state(INITIAL_COLS);
 	let rows = $state(INITIAL_ROWS);
-	let bgMat = $state(initSnow(INITIAL_COLS * 2, INITIAL_ROWS * 4, 0.2));
+	let bgMat = $state(initSnow(INITIAL_COLS, backgroundRows(INITIAL_ROWS), 0.1));
 	let fgMat = $state(initSnow(INITIAL_COLS, INITIAL_ROWS, 0.01));
 	let output = $derived(new TextMatrix(cols, rows));
 	let fig: HTMLElement;
 
+	const drawTree = () => {
+		const left = Math.max(0, Math.floor((cols - treeCols) / 2));
+		const bottomMargin = Math.floor(rows * 0.1);
+		const top = Math.max(0, rows - treeLines.length - bottomMargin);
+
+		for (let row = 0; row < treeLines.length; row++) {
+			const line = treeLines[row];
+
+			for (let col = 0; col < line.length; col++) {
+				if (line[col] === ' ') continue;
+				output.set(left + col, top + row, line[col]);
+			}
+		}
+	};
+
 	const render = () => {
 		output.clear();
-		bgMat.toBraille(output);
+		bgMat.toPeriods(output);
+		drawTree();
 		fgMat.toAsterixes(output);
 		return output.toString();
 	};
@@ -51,7 +76,8 @@
 
 			if (nextCols === cols && nextRows === rows) return;
 
-			const nextBgMat = resizeMatrix(bgMat, nextCols * 2, nextRows * 4, 0.2);
+			const nextBgRows = backgroundRows(nextRows);
+			const nextBgMat = resizeMatrix(bgMat, nextCols, nextBgRows, 0.1);
 			const nextFgMat = resizeMatrix(fgMat, nextCols, nextRows, 0.01);
 
 			cols = nextCols;
@@ -83,3 +109,9 @@
 	<pre role="img">{scene}</pre>
 </figure>
 <div style="position: absolute; top: 0; right:0">{output.cols}x{output.rows}</div>
+
+<style>
+	pre {
+		font-variant-ligatures: none;
+	}
+</style>

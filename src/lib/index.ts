@@ -145,7 +145,7 @@ export class BitMatrix {
 	toBraille(output?: TextMatrix): string | TextMatrix {
 		const bytes = this.swizzleBraille();
 		const blockCols = Math.ceil(this.cols / 2);
-    const blockRows = Math.ceil(this.rows / 4);
+		const blockRows = Math.ceil(this.rows / 4);
 		const target = output ?? new TextMatrix(blockCols, blockRows);
 		for (let blockRow = 0; blockRow < blockRows; blockRow++) {
 			for (let blockCol = 0; blockCol < blockCols; blockCol++) {
@@ -168,6 +168,40 @@ export class BitMatrix {
 			for (let col = 0; col < this.cols; col++) {
 				if (this.getBit(col, row) === 0) continue;
 				target.set(col, row, '*');
+			}
+		}
+
+		return output ?? target.toString();
+	}
+
+	toPeriods(): string;
+	toPeriods(output: TextMatrix): TextMatrix;
+	toPeriods(output?: TextMatrix): string | TextMatrix {
+		const target = output ?? new TextMatrix(this.cols, this.rows);
+
+		for (let row = 0; row < this.rows; row++) {
+			for (let col = 0; col < this.cols; col++) {
+				if (this.getBit(col, row) === 0) continue;
+				target.set(col, row, '.');
+			}
+		}
+
+		return output ?? target.toString();
+	}
+
+	toVerticalSubcells(): string;
+	toVerticalSubcells(output: TextMatrix): TextMatrix;
+	toVerticalSubcells(output?: TextMatrix): string | TextMatrix {
+		const textRows = Math.ceil(this.rows / 2);
+		const target = output ?? new TextMatrix(this.cols, textRows);
+
+		for (let row = 0; row < textRows; row++) {
+			for (let col = 0; col < this.cols; col++) {
+				const top = this.getBit(col, row * 2);
+				const bottom = row * 2 + 1 < this.rows ? this.getBit(col, row * 2 + 1) : 0;
+				const char = top ? (bottom ? ':' : "'") : bottom ? '.' : ' ';
+				if (char === ' ') continue;
+				target.set(col, row, char);
 			}
 		}
 

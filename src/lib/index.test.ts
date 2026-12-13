@@ -353,3 +353,46 @@ describe('BitMatrix.toAsterixes', () => {
 		expect(output.toString()).toBe('⣿⣿\n⣿*');
 	});
 });
+
+describe('BitMatrix.toPeriods', () => {
+	it('renders set bits as periods', () => {
+		const matrix = new BitMatrix(2, 2);
+		matrix.setBit(0, 0);
+		matrix.setBit(1, 1);
+
+		expect(matrix.toPeriods()).toBe('. \n .');
+	});
+
+	it('composites onto a shared TextMatrix', () => {
+		const background = new BitMatrix(2, 2);
+		background.setBit(1, 0);
+
+		const output = new TextMatrix(2, 2);
+		background.toPeriods(output);
+
+		expect(output.toString()).toBe(' .\n  ');
+	});
+});
+
+describe('BitMatrix.toVerticalSubcells', () => {
+	it('renders top, both, and bottom subcells', () => {
+		const matrix = new BitMatrix(4, 2);
+		matrix.setBit(0, 0); // top only
+		matrix.setBit(1, 0); // both
+		matrix.setBit(1, 1);
+		matrix.setBit(2, 1); // bottom only
+
+		expect(matrix.toVerticalSubcells()).toBe("':. ");
+	});
+
+	it('composites without erasing existing characters', () => {
+		const matrix = new BitMatrix(2, 2);
+		matrix.setBit(0, 1); // bottom only
+
+		const output = new TextMatrix(2, 1);
+		output.set(1, 0, 'X');
+		matrix.toVerticalSubcells(output);
+
+		expect(output.toString()).toBe('.X');
+	});
+});
