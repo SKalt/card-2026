@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { initSnow, TextMatrix } from '#lib';
+	import { BitMatrix, initSnow, TextMatrix } from '#lib';
 
-	let cols = $state(80);
-	let rows = $state(Math.max(1, Math.ceil(cols / 2)));
-	let bgMat = $derived(initSnow(cols * 2, cols * 2, 0.2));
-	let fgMat = $derived(initSnow(cols, rows, 0.01));
+	const INITIAL_COLS = 80;
+	const INITIAL_ROWS = Math.max(1, Math.ceil(INITIAL_COLS / 2));
+	let cols = $state(INITIAL_COLS);
+	let rows = $state(INITIAL_ROWS);
+	let bgMat = $state(initSnow(INITIAL_COLS * 2, INITIAL_ROWS * 4, 0.2));
+	let fgMat = $state(initSnow(INITIAL_COLS, INITIAL_ROWS, 0.01));
 	let output = $derived(new TextMatrix(cols, rows));
 	let fig: HTMLElement;
 
@@ -16,25 +18,52 @@
 		return output.toString();
 	};
 
+	const resizeMatrix = (
+		source: BitMatrix,
+		cols: number,
+		rows: number,
+		density: number
+	): BitMatrix => {
+		const target = initSnow(cols, rows, density);
+		const copyCols = Math.min(source.cols, cols);
+		const copyRows = Math.min(source.rows, rows);
+
+		for (let row = 0; row < copyRows; row++) {
+			for (let col = 0; col < copyCols; col++) {
+				target.setBit(col, row, source.getBit(col, row) ? 1 : 0);
+			}
+		}
+
+		return target;
+	};
+
 	let scene = $state(render());
 
 	onMount(() => {
-		const updateCols = () => {
-		    const el = document.documentElement
-		    const style = getComputedStyle(el)
+		const updateSize = () => {
+			const el = document.documentElement;
+			const style = getComputedStyle(el);
 			const rem = parseFloat(style.fontSize) || 16;
-			const width = el.clientWidth
-			const height = el.clientHeight
-			console.log({width, height})
-			rows = Math.max(1, Math.floor(height * .8 / rem));
-			cols = Math.max(1, Math.floor(width *.8 * 2 / rem));
+			const width = el.clientWidth;
+			const height = el.clientHeight;
+			const nextRows = Math.max(1, Math.floor((height * 0.8) / rem));
+			const nextCols = Math.max(1, Math.floor((width * 0.8 * 2) / rem));
 
+			if (nextCols === cols && nextRows === rows) return;
+
+			const nextBgMat = resizeMatrix(bgMat, nextCols * 2, nextRows * 4, 0.2);
+			const nextFgMat = resizeMatrix(fgMat, nextCols, nextRows, 0.01);
+
+			cols = nextCols;
+			rows = nextRows;
+			bgMat = nextBgMat;
+			fgMat = nextFgMat;
 			scene = render();
 		};
 
-		const resizeObserver = new ResizeObserver(updateCols);
+		const resizeObserver = new ResizeObserver(updateSize);
 		resizeObserver.observe(fig);
-		updateCols();
+		updateSize();
 
 		const interval = setInterval(() => {
 			bgMat.transition([0.3, 0.3, 0.7]);
@@ -51,6 +80,6 @@
 
 <figure bind:this={fig} style="max-width:80vw; max-height: 80vh;">
 	<figcaption>snow.</figcaption>
-	<pre  role="img">{scene}</pre>
+	<pre role="img">{scene}</pre>
 </figure>
 <div style="position: absolute; top: 0; right:0">{output.cols}x{output.rows}</div>
