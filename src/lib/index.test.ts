@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BitMatrix, getTransition, TextMatrix, toBraille } from './index';
+import {
+	BitMatrix,
+	getTransition,
+	initSnowCounts,
+	TextMatrix,
+	toBraille,
+	Uint8Matrix
+} from './index';
 
 describe('TextMatrix', () => {
 	it('starts blank', () => {
@@ -184,6 +191,353 @@ describe('BitMatrix.transition', () => {
 		matrix.transition([0, 0, 0], 0.5, 0.5);
 
 		expect(matrix.getBit(2, 3)).toBe(1);
+	});
+});
+
+describe('BitMatrix.transitionWithMasks', () => {
+	it('moves a bit right when the right mask is set', () => {
+		const matrix = new BitMatrix(4, 4);
+		matrix.setBit(0, 0);
+		const right = new BitMatrix(4, 4);
+		right.setBit(0, 0);
+		const down = new BitMatrix(4, 4);
+
+		matrix.transitionWithMasks(right, down);
+
+		expect(matrix.getBit(1, 0)).toBe(1);
+		expect(matrix.getBit(0, 0)).toBe(0);
+	});
+
+	it('moves a bit down when the down mask is set', () => {
+		const matrix = new BitMatrix(4, 4);
+		matrix.setBit(0, 0);
+		const right = new BitMatrix(4, 4);
+		const down = new BitMatrix(4, 4);
+		down.setBit(0, 0);
+
+		matrix.transitionWithMasks(right, down);
+
+		expect(matrix.getBit(0, 1)).toBe(1);
+		expect(matrix.getBit(0, 0)).toBe(0);
+	});
+
+	it('keeps a bit in place when neither mask is set', () => {
+		const matrix = new BitMatrix(4, 4);
+		matrix.setBit(2, 3);
+
+		matrix.transitionWithMasks(new BitMatrix(4, 4), new BitMatrix(4, 4));
+
+		expect(matrix.getBit(2, 3)).toBe(1);
+	});
+
+	it('copies a bit to both destinations when both masks are set', () => {
+		const matrix = new BitMatrix(4, 4);
+		matrix.setBit(1, 1);
+		const right = new BitMatrix(4, 4);
+		right.setBit(1, 1);
+		const down = new BitMatrix(4, 4);
+		down.setBit(1, 1);
+
+		matrix.transitionWithMasks(right, down);
+
+		expect(matrix.getBit(2, 1)).toBe(1);
+		expect(matrix.getBit(1, 2)).toBe(1);
+		expect(matrix.getBit(1, 1)).toBe(0);
+	});
+
+	it('does not wrap bits that leave the matrix', () => {
+		const matrix = new BitMatrix(3, 3);
+		matrix.setBit(2, 2);
+		const right = new BitMatrix(3, 3);
+		right.setBit(2, 2);
+		const down = new BitMatrix(3, 3);
+		down.setBit(2, 2);
+
+		matrix.transitionWithMasks(right, down, () => 0.5);
+
+		for (let row = 0; row < 3; row++) {
+			for (let col = 0; col < 3; col++) {
+				expect(matrix.getBit(col, row)).toBe(0);
+			}
+		}
+	});
+
+	it('re-seeds fallen bits at random empty cells to keep the initial density', () => {
+		const matrix = new BitMatrix(4, 4, 0.25);
+		matrix.setBit(0, 0);
+		matrix.setBit(1, 0);
+		matrix.setBit(2, 0);
+		matrix.setBit(3, 3);
+		const right = new BitMatrix(4, 4);
+		right.setBit(3, 3);
+		const down = new BitMatrix(4, 4);
+		down.setBit(3, 3);
+
+		matrix.transitionWithMasks(right, down, () => 0);
+
+		expect(matrix.getBit(3, 3)).toBe(0);
+		expect(matrix.getBit(3, 0)).toBe(1);
+	});
+
+	it('ignores unset input bits', () => {
+		const matrix = new BitMatrix(2, 2);
+		const right = new BitMatrix(2, 2);
+		const down = new BitMatrix(2, 2);
+		for (let row = 0; row < 2; row++) {
+			for (let col = 0; col < 2; col++) {
+				right.setBit(col, row);
+				down.setBit(col, row);
+			}
+		}
+
+		matrix.transitionWithMasks(right, down);
+
+		for (let row = 0; row < 2; row++) {
+			for (let col = 0; col < 2; col++) {
+				expect(matrix.getBit(col, row)).toBe(0);
+			}
+		}
+	});
+
+	it('requires masks that match the matrix dimensions', () => {
+		const matrix = new BitMatrix(2, 2);
+
+		expect(() => matrix.transitionWithMasks(new BitMatrix(3, 2), new BitMatrix(2, 2))).toThrow();
+	});
+});
+
+describe('BitMatrix.transitionIndependently', () => {
+	it('keeps every bit when both chances are zero', () => {
+		const matrix = new BitMatrix(4, 4);
+		matrix.setBit(1, 2);
+		matrix.setBit(3, 0);
+
+		matrix.transitionIndependently(0, 0, () => 0.5);
+
+		expect(matrix.getBit(1, 2)).toBe(1);
+		expect(matrix.getBit(3, 0)).toBe(1);
+	});
+
+	it('moves every bit when both chances are one', () => {
+		const matrix = new BitMatrix(4, 4);
+		matrix.setBit(0, 0);
+
+		matrix.transitionIndependently(1, 1, () => 0.5);
+
+		expect(matrix.getBit(0, 0)).toBe(0);
+		expect(matrix.getBit(1, 0)).toBe(1);
+		expect(matrix.getBit(0, 1)).toBe(1);
+	});
+
+	it('re-seeds bits that leave the matrix', () => {
+		const matrix = new BitMatrix(2, 2, 0.25);
+		matrix.setBit(1, 0);
+
+		matrix.transitionIndependently(1, 0, () => 0.5);
+
+		expect(matrix.getBit(1, 0)).toBe(0);
+		expect(matrix.getBit(0, 1)).toBe(1);
+	});
+});
+
+describe('Uint8Matrix', () => {
+	it('stores per-cell counts and totals them', () => {
+		const matrix = new Uint8Matrix(3, 2);
+		matrix.set(0, 0, 5);
+		matrix.set(2, 1, 3);
+
+		expect(matrix.get(0, 0)).toBe(5);
+		expect(matrix.get(2, 1)).toBe(3);
+		expect(matrix.total()).toBe(8);
+	});
+
+	it('clamps counts to the Uint8 range', () => {
+		const matrix = new Uint8Matrix(1, 1);
+		matrix.set(0, 0, 300);
+		expect(matrix.get(0, 0)).toBe(255);
+
+		matrix.set(0, 0, -4);
+		expect(matrix.get(0, 0)).toBe(0);
+	});
+
+	it('clears every cell', () => {
+		const matrix = new Uint8Matrix(2, 2);
+		matrix.set(0, 0, 2);
+		matrix.set(1, 1, 3);
+
+		matrix.clear();
+
+		expect(matrix.total()).toBe(0);
+	});
+
+	it('wraps counts when shifting', () => {
+		const matrix = new Uint8Matrix(2, 2);
+		matrix.set(0, 0, 2);
+		matrix.set(1, 0, 3);
+
+		matrix.shift(1, 1);
+
+		expect(matrix.get(1, 1)).toBe(2);
+		expect(matrix.get(0, 1)).toBe(3);
+		expect(matrix.total()).toBe(5);
+	});
+
+	it('moves counts right and down', () => {
+		const matrix = new Uint8Matrix(3, 3);
+		matrix.set(0, 0, 4);
+		matrix.set(2, 1, 3);
+		matrix.set(1, 2, 1);
+
+		const right = new BitMatrix(3, 3);
+		right.setBit(0, 0);
+		const down = new BitMatrix(3, 3);
+		down.setBit(2, 1);
+
+		matrix.transitionWithMasks(right, down, () => 0.5);
+
+		expect(matrix.get(1, 0)).toBe(4);
+		expect(matrix.get(2, 2)).toBe(3);
+		expect(matrix.get(1, 2)).toBe(1);
+		expect(matrix.total()).toBe(8);
+	});
+
+	it('splits counts between right and down when both masks are set', () => {
+		const matrix = new Uint8Matrix(2, 2);
+		matrix.set(0, 0, 10);
+
+		const right = new BitMatrix(2, 2);
+		right.setBit(0, 0);
+		const down = new BitMatrix(2, 2);
+		down.setBit(0, 0);
+
+		matrix.transitionWithMasks(right, down, () => 0.5);
+
+		expect(matrix.get(0, 0)).toBe(0);
+		expect(matrix.get(1, 0)).toBe(5);
+		expect(matrix.get(0, 1)).toBe(5);
+		expect(matrix.total()).toBe(10);
+	});
+
+	it('wraps counts that leave the right edge to the left side', () => {
+		const matrix = new Uint8Matrix(3, 2);
+		matrix.set(2, 0, 4);
+
+		const right = new BitMatrix(3, 2);
+		right.setBit(2, 0);
+
+		matrix.transitionWithMasks(right, new BitMatrix(3, 2));
+
+		expect(matrix.get(2, 0)).toBe(0);
+		expect(matrix.get(0, 0)).toBe(4);
+		expect(matrix.total()).toBe(4);
+	});
+
+	it('wraps counts that leave the bottom edge to the top side', () => {
+		const matrix = new Uint8Matrix(2, 3);
+		matrix.set(0, 2, 4);
+
+		const down = new BitMatrix(2, 3);
+		down.setBit(0, 2);
+
+		matrix.transitionWithMasks(new BitMatrix(2, 3), down);
+
+		expect(matrix.get(0, 2)).toBe(0);
+		expect(matrix.get(0, 0)).toBe(4);
+		expect(matrix.total()).toBe(4);
+	});
+
+	it('wraps each split when both masks send counts off the edges', () => {
+		const matrix = new Uint8Matrix(2, 2);
+		matrix.set(1, 1, 7);
+
+		const right = new BitMatrix(2, 2);
+		right.setBit(1, 1);
+		const down = new BitMatrix(2, 2);
+		down.setBit(1, 1);
+
+		matrix.transitionWithMasks(right, down, () => 0.5);
+
+		expect(matrix.get(1, 1)).toBe(0);
+		expect(matrix.get(0, 1)).toBe(4);
+		expect(matrix.get(1, 0)).toBe(3);
+		expect(matrix.total()).toBe(7);
+	});
+
+	it('redistributes overflow without changing the total', () => {
+		const matrix = new Uint8Matrix(2, 2);
+		for (let row = 0; row < 2; row++) {
+			for (let col = 0; col < 2; col++) matrix.set(col, row, 200);
+		}
+
+		const right = new BitMatrix(2, 2);
+		const down = new BitMatrix(2, 2);
+		for (let row = 0; row < 2; row++) {
+			for (let col = 0; col < 2; col++) {
+				right.setBit(col, row);
+				down.setBit(col, row);
+			}
+		}
+
+		matrix.transitionWithMasks(right, down, () => 0.5);
+
+		expect(matrix.total()).toBe(800);
+	});
+
+	it('keeps the total constant across many independent transitions', () => {
+		let seed = 123456789;
+		const random = () => {
+			seed = (seed * 1664525 + 1013904223) % 4294967296;
+			return seed / 4294967296;
+		};
+
+		const matrix = new Uint8Matrix(4, 4);
+		for (let row = 0; row < 4; row++) {
+			for (let col = 0; col < 4; col++) matrix.set(col, row, 1);
+		}
+
+		for (let step = 0; step < 50; step++) {
+			matrix.transitionIndependently(0.3, 0.7, random);
+		}
+
+		expect(matrix.total()).toBe(16);
+	});
+
+	it('renders occupied cells as periods', () => {
+		const matrix = new Uint8Matrix(2, 2);
+		matrix.set(0, 0, 3);
+		matrix.set(1, 1, 1);
+
+		expect(matrix.toPeriods()).toBe('. \n .');
+	});
+
+	it('renders occupied cells as asterisks into a shared buffer', () => {
+		const matrix = new Uint8Matrix(2, 2);
+		matrix.set(1, 0, 2);
+
+		const output = new TextMatrix(2, 2);
+		output.set(0, 1, 'X');
+
+		expect(matrix.toAsterixes(output)).toBe(output);
+		expect(output.toString()).toBe(' *\nX ');
+	});
+});
+
+describe('initSnowCounts', () => {
+	it('creates exactly the requested number of flakes', () => {
+		const matrix = initSnowCounts(4, 4, 0.25, () => 0);
+
+		expect(matrix.total()).toBe(4);
+	});
+
+	it('fills every cell at density 1', () => {
+		const matrix = initSnowCounts(3, 2, 1, () => 0);
+
+		expect(matrix.total()).toBe(6);
+		for (let row = 0; row < 2; row++) {
+			for (let col = 0; col < 3; col++) {
+				expect(matrix.get(col, row)).toBe(1);
+			}
+		}
 	});
 });
 

@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { BitMatrix, initSnow, TextMatrix } from '#lib';
+	import { initSnowCounts, TextMatrix, Uint8Matrix } from '#lib';
 	import treeSource from '#lib/assets/tree.txt?raw';
 
 	const INITIAL_COLS = 80;
 	const INITIAL_ROWS = Math.max(1, Math.ceil(INITIAL_COLS / 2));
 	const BG_ROW_RATIO = 0.8;
+	const BG_DENSITY = 0.05;
+	const FG_DENSITY = 0.01;
 	const backgroundRows = (rows: number) => Math.max(1, Math.floor(rows * BG_ROW_RATIO));
 
 	const treeLines = treeSource.replaceAll('\r\n', '\n').split('\n');
@@ -15,8 +17,8 @@
 
 	let cols = $state(INITIAL_COLS);
 	let rows = $state(INITIAL_ROWS);
-	let bgMat = $state(initSnow(INITIAL_COLS, backgroundRows(INITIAL_ROWS), 0.1));
-	let fgMat = $state(initSnow(INITIAL_COLS, INITIAL_ROWS, 0.01));
+	let bgMat = $state(initSnowCounts(INITIAL_COLS, backgroundRows(INITIAL_ROWS), BG_DENSITY));
+	let fgMat = $state(initSnowCounts(INITIAL_COLS, INITIAL_ROWS, FG_DENSITY));
 	let output = $derived(new TextMatrix(cols, rows));
 	let fig: HTMLElement;
 
@@ -44,18 +46,18 @@
 	};
 
 	const resizeMatrix = (
-		source: BitMatrix,
+		source: Uint8Matrix,
 		cols: number,
 		rows: number,
 		density: number
-	): BitMatrix => {
-		const target = initSnow(cols, rows, density);
+	): Uint8Matrix => {
+		const target = initSnowCounts(cols, rows, density);
 		const copyCols = Math.min(source.cols, cols);
 		const copyRows = Math.min(source.rows, rows);
 
 		for (let row = 0; row < copyRows; row++) {
 			for (let col = 0; col < copyCols; col++) {
-				target.setBit(col, row, source.getBit(col, row) ? 1 : 0);
+				target.set(col, row, source.get(col, row));
 			}
 		}
 
@@ -77,8 +79,8 @@
 			if (nextCols === cols && nextRows === rows) return;
 
 			const nextBgRows = backgroundRows(nextRows);
-			const nextBgMat = resizeMatrix(bgMat, nextCols, nextBgRows, 0.1);
-			const nextFgMat = resizeMatrix(fgMat, nextCols, nextRows, 0.01);
+			const nextBgMat = resizeMatrix(bgMat, nextCols, nextBgRows, BG_DENSITY);
+			const nextFgMat = resizeMatrix(fgMat, nextCols, nextRows, FG_DENSITY);
 
 			cols = nextCols;
 			rows = nextRows;
@@ -92,8 +94,8 @@
 		updateSize();
 
 		const interval = setInterval(() => {
-			bgMat.transition([0.3, 0.3, 0.7]);
-			fgMat.transition([0.1, 0.1, 0.3]);
+			bgMat.transitionIndependently(0.3, 0.7);
+			fgMat.transitionIndependently(0.1, 0.3);
 			scene = render();
 		}, 300);
 
@@ -104,8 +106,9 @@
 	});
 </script>
 
+<h1>Happy holidays from Philadelphia, PA!</h1>
 <figure bind:this={fig} style="max-width:80vw; max-height: 80vh;">
-	<figcaption>snow.</figcaption>
+	<figcaption></figcaption>
 	<pre role="img">{scene}</pre>
 </figure>
 <div style="position: absolute; top: 0; right:0">{output.cols}x{output.rows}</div>
