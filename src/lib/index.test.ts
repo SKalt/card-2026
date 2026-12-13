@@ -519,7 +519,7 @@ describe('Uint8Matrix', () => {
 		const output = new TextMatrix(2, 2);
 		output.set(0, 1, 'X');
 
-		expect(matrix.toAsterixes(output)).toBe(output);
+		expect(matrix.toAsterisks(output)).toBe(output);
 		expect(output.toString()).toBe(' *\nX ');
 	});
 });

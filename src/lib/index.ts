@@ -557,9 +557,9 @@ export class Uint8Matrix {
 		next[wrappedRow * this.cols + wrappedCol] += count;
 	}
 
-	toAsterixes(): string;
-	toAsterixes(output: TextMatrix): TextMatrix;
-	toAsterixes(output?: TextMatrix): string | TextMatrix {
+	toAsterisks(): string;
+	toAsterisks(output: TextMatrix): TextMatrix;
+	toAsterisks(output?: TextMatrix): string | TextMatrix {
 		return this.toText(output, '*');
 	}
 

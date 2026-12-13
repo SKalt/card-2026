@@ -41,7 +41,7 @@
 		output.clear();
 		bgMat.toPeriods(output);
 		drawTree();
-		fgMat.toAsterixes(output);
+		fgMat.toAsterisks(output);
 		return output.toString();
 	};
 
@@ -107,9 +107,8 @@
 </script>
 
 <main>
-	<h1>Happy holidays from Philadelphia, PA!</h1>
+    <h1>Happy holidays from Philadelphia, PA!</h1>
 	<figure bind:this={fig} style="max-width:80vw; max-height: 80vh;">
-		<figcaption></figcaption>
 		<pre role="img" aria-label="ASCII art of a pine tree amid falling snow.">{@html colorizeScene(
 				scene
 			)}</pre>
@@ -151,9 +150,16 @@
 		flex-direction: column;
 		align-items: center;
 	}
+	figcaption {
+	   width: 100%;
+		display: flex;
+	justify-content: center;
+	}
 
 	pre {
 		font-variant-ligatures: none;
+		padding: 2em;
+		border: 1px solid red;
 	}
 	pre :global(.fg-snow) {
 		color: var(--fg-snow);
