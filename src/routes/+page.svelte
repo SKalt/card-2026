@@ -106,14 +106,22 @@
 	});
 </script>
 
-<h1>Happy holidays from Philadelphia, PA!</h1>
-<figure bind:this={fig} style="max-width:80vw; max-height: 80vh;">
-	<figcaption></figcaption>
-	<pre role="img">{scene}</pre>
-</figure>
-<div style="position: absolute; top: 0; right:0">{output.cols}x{output.rows}</div>
+<main>
+	<h1>Happy holidays from Philadelphia, PA!</h1>
+	<figure bind:this={fig} style="max-width:80vw; max-height: 80vh;">
+		<figcaption></figcaption>
+		<pre role="img" aria-label="ASCII art of a pine tree amid falling snow.">{scene}</pre>
+	</figure>
+	<!-- <div style="position: absolute; top: 0; right:0">{output.cols}x{output.rows}</div> -->
+</main>
 
 <style>
+	main {
+		width: 100vw;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
 	pre {
 		font-variant-ligatures: none;
 	}
