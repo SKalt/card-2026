@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { colorizeScene, initSnowCounts, TextMatrix, Uint8Matrix } from '#lib';
+	import { colorizeScene, SparseMatrix, TextMatrix } from '#lib';
 	import treeSource from '#lib/assets/tree.txt?raw';
 
 	const INITIAL_COLS = 80;
@@ -17,8 +17,10 @@
 
 	let cols = $state(INITIAL_COLS);
 	let rows = $state(INITIAL_ROWS);
-	let bgMat = $state(initSnowCounts(INITIAL_COLS, backgroundRows(INITIAL_ROWS), BG_DENSITY));
-	let fgMat = $state(initSnowCounts(INITIAL_COLS, INITIAL_ROWS, FG_DENSITY));
+	let bgMat = $state(
+		new SparseMatrix('.', INITIAL_COLS, backgroundRows(INITIAL_ROWS), BG_DENSITY, 0.3, 0.7)
+	);
+	let fgMat = $state(new SparseMatrix('*', INITIAL_COLS, INITIAL_ROWS, FG_DENSITY, 0.1, 0.3));
 	let output = $derived(new TextMatrix(cols, rows));
 	let fig: HTMLElement;
 
@@ -39,29 +41,10 @@
 
 	const render = () => {
 		output.clear();
-		bgMat.toPeriods(output);
+		bgMat.draw(output);
 		drawTree();
-		fgMat.toAsterisks(output);
-		return output.toString();
-	};
-
-	const resizeMatrix = (
-		source: Uint8Matrix,
-		cols: number,
-		rows: number,
-		density: number
-	): Uint8Matrix => {
-		const target = initSnowCounts(cols, rows, density);
-		const copyCols = Math.min(source.cols, cols);
-		const copyRows = Math.min(source.rows, rows);
-
-		for (let row = 0; row < copyRows; row++) {
-			for (let col = 0; col < copyCols; col++) {
-				target.set(col, row, source.get(col, row));
-			}
-		}
-
-		return target;
+		fgMat.draw(output);
+		return colorizeScene(output.toString());
 	};
 
 	let scene = $state(render());
@@ -79,13 +62,10 @@
 			if (nextCols === cols && nextRows === rows) return;
 
 			const nextBgRows = backgroundRows(nextRows);
-			const nextBgMat = resizeMatrix(bgMat, nextCols, nextBgRows, BG_DENSITY);
-			const nextFgMat = resizeMatrix(fgMat, nextCols, nextRows, FG_DENSITY);
-
+			bgMat.resize(nextCols, nextBgRows);
+			fgMat.resize(nextCols, nextRows);
 			cols = nextCols;
 			rows = nextRows;
-			bgMat = nextBgMat;
-			fgMat = nextFgMat;
 			scene = render();
 		};
 
@@ -94,8 +74,8 @@
 		updateSize();
 
 		const interval = setInterval(() => {
-			bgMat.transitionIndependently(0.3, 0.7);
-			fgMat.transitionIndependently(0.1, 0.3);
+			bgMat.transition();
+			fgMat.transition();
 			scene = render();
 		}, 300);
 
@@ -106,36 +86,29 @@
 	});
 </script>
 
+<svelte:head>
+	<title>Happy Holidays!</title>
+</svelte:head>
+
 <main>
-    <h1>Happy holidays from Philadelphia, PA!</h1>
+	<h1>Happy holidays from Philadelphia, PA!</h1>
 	<figure bind:this={fig} style="max-width:80vw; max-height: 80vh;">
-		<pre role="img" aria-label="ASCII art of a pine tree amid falling snow.">{@html colorizeScene(
-				scene
-			)}</pre>
+		<pre
+			data-w={bgMat.cols}
+			role="img"
+			aria-label="ASCII art of a pine tree amid falling snow.">{@html scene}</pre>
 	</figure>
 	<!-- <div style="position: absolute; top: 0; right:0">{output.cols}x{output.rows}</div> -->
 </main>
 
 <style>
 	:global(:root) {
-		color-scheme: light dark;
-		--page-bg: #fdfdfd;
-		--page-fg: #16181d;
-		--fg-snow: #3b82f6;
-		--bg-snow: #9bb7c9;
-		--bark: #8b5e34;
-		--tree-main: #2f855a;
-	}
-
-	@media (prefers-color-scheme: dark) {
-		:global(:root) {
-			--page-bg: #0b1026;
-			--page-fg: #e6edf7;
-			--fg-snow: #d6ecff;
-			--bg-snow: #7897ad;
-			--bark: #c08a5a;
-			--tree-main: #4fbf7a;
-		}
+		--page-bg: #0b1026;
+		--page-fg: #e6edf7;
+		--fg-snow: #d6ecff;
+		--bg-snow: #7897ad;
+		--bark: #c08a5a;
+		--tree-main: #4fbf7a;
 	}
 
 	:global(body) {
@@ -149,17 +122,14 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-	}
-	figcaption {
-	   width: 100%;
-		display: flex;
-	justify-content: center;
+		text-align: center;
 	}
 
 	pre {
 		font-variant-ligatures: none;
 		padding: 2em;
 		border: 1px solid red;
+		overflow: hidden;
 	}
 	pre :global(.fg-snow) {
 		color: var(--fg-snow);
